@@ -1,0 +1,43 @@
+# ---------- Secrets / environment ----------
+.env
+.env.*
+!.env.example
+
+# ---------- Python (backend) ----------
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ---------- Node (frontend) ----------
+node_modules/
+dist/
+build/
+.vite/
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---------- App data ----------
+backend/uploads/
+backend/chroma_db/
+*.sqlite3
+*.db
+
+# ---------- Docker volumes / logs ----------
+pgdata/
+*.log
+logs/
+
+# ---------- Editors / OS ----------
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
