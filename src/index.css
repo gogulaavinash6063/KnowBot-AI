@@ -1,0 +1,21 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body { @apply bg-stone-50 text-stone-800 antialiased dark:bg-stone-950 dark:text-stone-100; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-teal-600; }
+}
+@layer components {
+  .card { @apply rounded-xl border border-stone-200 bg-white shadow-sm dark:border-stone-800 dark:bg-stone-900; }
+  .btn { @apply inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition disabled:cursor-not-allowed disabled:opacity-50; }
+  .btn-primary { @apply btn bg-teal-700 text-white hover:bg-teal-800; }
+  .btn-ghost { @apply btn border border-stone-200 bg-white text-stone-700 hover:bg-stone-100 dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200 dark:hover:bg-stone-800; }
+  .btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
+  .icon-btn { @apply rounded-md p-1.5 text-stone-500 hover:bg-stone-100 hover:text-stone-800 dark:hover:bg-stone-800 dark:hover:text-stone-100; }
+  .input { @apply w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm placeholder:text-stone-400 focus:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-600/20 dark:border-stone-700 dark:bg-stone-900; }
+  .label { @apply mb-1.5 block text-sm font-medium text-stone-700 dark:text-stone-300; }
+}
+@keyframes blink { 0%,80%,100% { opacity: .25 } 40% { opacity: 1 } }
+.dot { animation: blink 1.2s infinite; }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
