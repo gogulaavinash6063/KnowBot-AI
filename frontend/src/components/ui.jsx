@@ -36,7 +36,7 @@ export const Badge = ({ tone = 'gray', children }) => (
 
 const statusMap = {
   indexed: ['green', 'Indexed', CheckCircle2], ready: ['green', 'Ready', CheckCircle2],
-  indexing: ['amber', 'Indexing', Clock], failed: ['red', 'Failed', AlertCircle],
+  indexing: ['amber', 'Indexing', Clock], pending: ['gray', 'Pending', Clock], failed: ['red', 'Failed', AlertCircle],
   ANSWERED: ['green', 'Answered', CheckCircle2], PARTIALLY_ANSWERED: ['amber', 'Partially answered', AlertCircle], NOT_FOUND: ['red', 'Not found', AlertCircle],
 }
 export function StatusBadge({ status }) {

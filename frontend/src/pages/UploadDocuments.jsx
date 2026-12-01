@@ -7,7 +7,7 @@ const ALLOWED = ['pdf', 'docx', 'txt', 'md']
 const MAX = 20 * 1024 * 1024
 
 export default function UploadDocuments() {
-  const { kbs, sources, addSource, deleteSource, reindex } = useApp()
+  const { kbs, sources, uploadDocument, deleteSource, reindex } = useApp()
   const [files, setFiles] = useState([])
   const [kbId, setKbId] = useState('')
   const [drag, setDrag] = useState(false)
@@ -26,19 +26,13 @@ export default function UploadDocuments() {
     setErr(bad.length ? `Skipped ${bad.join(', ')}. Use PDF, DOCX, TXT or MD files up to 20 MB.` : '')
   }
 
-  const upload = () => {
+  const upload = async () => {
     if (!kbId) return setErr('Choose a knowledge base first.')
     setErr(''); setUploading(true)
-    const t = setInterval(() => {
-      setFiles((p) => {
-        const next = p.map((x) => ({ ...x, progress: Math.min(100, x.progress + 20) }))
-        if (next.every((x) => x.progress >= 100)) {
-          clearInterval(t)
-          setTimeout(() => { next.forEach((x) => addSource({ type: 'document', name: x.file.name, size: x.file.size, kbId: Number(kbId) })); setFiles([]); setUploading(false) }, 300)
-        }
-        return next
-      })
-    }, 300)
+    for (let i = 0; i < files.length; i++) {
+      await uploadDocument(files[i].file, Number(kbId), (p) => setFiles((l) => l.map((x, j) => (j === i ? { ...x, progress: p } : x))))
+    }
+    setFiles([]); setUploading(false)
   }
 
   return (

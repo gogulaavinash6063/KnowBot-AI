@@ -3,14 +3,6 @@ import { useSearchParams } from 'react-router-dom'
 import { Plus, Send, Copy, Check, ThumbsUp, ThumbsDown, Bot, ExternalLink, Globe, FileText, MessageSquare, PanelLeft, ChevronDown } from 'lucide-react'
 import { useApp } from '../context/AppContext'
 import { StatusBadge, EmptyState } from '../components/ui'
-import { sampleReplies } from '../data/mock'
-
-const pickReply = (q) => {
-  const t = q.toLowerCase()
-  if (/ruby|php|rust|golang/.test(t)) return sampleReplies.notFound
-  if (/retry|webhook|partial|carry/.test(t)) return sampleReplies.partial
-  return sampleReplies.answered
-}
 
 function SourceRef({ s }) {
   const [open, setOpen] = useState(false)
@@ -33,8 +25,10 @@ function SourceRef({ s }) {
 }
 
 function AiMessage({ m }) {
+  const { sendFeedback } = useApp()
   const [copied, setCopied] = useState(false)
   const [fb, setFb] = useState(null)
+  const rate = (v) => { setFb(v); sendFeedback(m.id, v === 'up') }
   const copy = () => { navigator.clipboard?.writeText(m.content); setCopied(true); setTimeout(() => setCopied(false), 1500) }
   return (
     <div className="flex gap-3">
@@ -49,8 +43,8 @@ function AiMessage({ m }) {
         </div>
         <div className="mt-1.5 flex items-center gap-0.5">
           <button className="icon-btn" aria-label="Copy response" onClick={copy}>{copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}</button>
-          <button className={`icon-btn ${fb === 'up' ? 'text-emerald-600' : ''}`} aria-label="Helpful" onClick={() => setFb('up')}><ThumbsUp className="h-4 w-4" /></button>
-          <button className={`icon-btn ${fb === 'down' ? 'text-red-600' : ''}`} aria-label="Not helpful" onClick={() => setFb('down')}><ThumbsDown className="h-4 w-4" /></button>
+          <button className={`icon-btn ${fb === 'up' ? 'text-emerald-600' : ''}`} aria-label="Helpful" onClick={() => rate('up')}><ThumbsUp className="h-4 w-4" /></button>
+          <button className={`icon-btn ${fb === 'down' ? 'text-red-600' : ''}`} aria-label="Not helpful" onClick={() => rate('down')}><ThumbsDown className="h-4 w-4" /></button>
           {fb && <span className="ml-2 text-xs text-stone-500">Thanks for the feedback</span>}
         </div>
       </div>
@@ -59,12 +53,13 @@ function AiMessage({ m }) {
 }
 
 export default function Chat() {
-  const { kbs, convs, setConvs, log } = useApp()
+  const { kbs, convs, ask } = useApp()
   const [params, setParams] = useSearchParams()
   const [activeId, setActiveId] = useState(Number(params.get('c')) || null)
   const [kbId, setKbId] = useState(kbs[0]?.id ?? '')
   const [text, setText] = useState('')
   const [typing, setTyping] = useState(false)
+  const [pending, setPending] = useState(null)
   const [side, setSide] = useState(false)
   const end = useRef()
   const active = convs.find((c) => c.id === activeId)
@@ -72,22 +67,14 @@ export default function Chat() {
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [active?.messages.length, typing])
   const pick = (id) => { setActiveId(id); setParams(id ? { c: id } : {}); setSide(false) }
 
-  const send = (e) => {
+  const send = async (e) => {
     e?.preventDefault()
     const q = text.trim()
     if (!q || typing || !kbId) return
-    let id = activeId
-    const userMsg = { id: Date.now(), role: 'user', content: q }
-    if (!active) {
-      id = Date.now()
-      setConvs((l) => [{ id, title: q.slice(0, 40), kbId: Number(kbId), updated: new Date().toISOString().slice(0, 10), messages: [userMsg] }, ...l])
-      pick(id)
-    } else setConvs((l) => l.map((c) => (c.id === id ? { ...c, messages: [...c.messages, userMsg] } : c)))
-    setText(''); setTyping(true); log(`Asked "${q.slice(0, 40)}"`, 'chat')
-    setTimeout(() => {
-      setConvs((l) => l.map((c) => (c.id === id ? { ...c, messages: [...c.messages, { id: Date.now() + 1, role: 'ai', ...pickReply(q) }] } : c)))
-      setTyping(false)
-    }, 1400)
+    setText(''); setPending(q); setTyping(true)
+    const conv = await ask({ kbId: Number(kbId), conversationId: activeId, question: q })
+    setTyping(false); setPending(null)
+    conv ? pick(conv.id) : setText(q)
   }
 
   return (
@@ -114,13 +101,14 @@ export default function Chat() {
         </div>
 
         <div className="flex-1 overflow-y-auto px-4 py-6">
-          {!active ? (
+          {!active && !pending ? (
             <EmptyState icon={MessageSquare} title="Ask about your knowledge base" text="Answers come only from your indexed sources. Try “What is the authentication process?” or “Does this platform support Ruby?”" />
           ) : (
             <div className="mx-auto max-w-3xl space-y-6">
-              {active.messages.map((m) => m.role === 'user' ? (
+              {active?.messages.map((m) => m.role === 'user' ? (
                 <div key={m.id} className="flex justify-end"><div className="max-w-xl rounded-2xl rounded-br-sm bg-teal-700 px-4 py-2.5 text-sm text-white">{m.content}</div></div>
               ) : <AiMessage key={m.id} m={m} />)}
+              {pending && <div className="flex justify-end"><div className="max-w-xl rounded-2xl rounded-br-sm bg-teal-700 px-4 py-2.5 text-sm text-white">{pending}</div></div>}
               {typing && (
                 <div className="flex items-center gap-3">
                   <span className="flex h-8 w-8 items-center justify-center rounded-full bg-teal-700 text-white"><Bot className="h-4 w-4" /></span>
@@ -138,7 +126,7 @@ export default function Chat() {
               onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) send(e) }} />
             <button className="btn-primary h-[38px]" disabled={!text.trim() || typing || !kbId} aria-label="Send"><Send className="h-4 w-4" /></button>
           </div>
-          <p className="mx-auto mt-2 max-w-3xl text-xs text-stone-500">Demo mode: replies are sample data. Real AI answers arrive in Milestone 3.</p>
+          <p className="mx-auto mt-2 max-w-3xl text-xs text-stone-500">Conversations are saved to your account. Real AI answers arrive in Milestone 3, so replies show the not-found fallback for now.</p>
         </form>
       </section>
     </div>

@@ -12,7 +12,8 @@ import ChatHistory from './pages/ChatHistory'
 import Settings from './pages/Settings'
 
 function Protected({ children }) {
-  const { user } = useApp()
+  const { user, booting } = useApp()
+  if (booting) return <div className="flex h-screen items-center justify-center text-stone-500">Loading…</div>
   return user ? children : <Navigate to="/login" replace />
 }
 

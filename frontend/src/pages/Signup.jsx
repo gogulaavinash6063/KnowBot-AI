@@ -5,14 +5,14 @@ import { Field, Spinner } from '../components/ui'
 import { useApp } from '../context/AppContext'
 
 export default function Signup() {
-  const { login } = useApp()
+  const { authenticate } = useApp()
   const navigate = useNavigate()
   const [f, setF] = useState({ firstName: '', lastName: '', email: '', password: '', confirm: '' })
   const [err, setErr] = useState({})
   const [loading, setLoading] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
     const er = {}
     if (!f.firstName.trim()) er.firstName = 'Enter your first name.'
@@ -23,7 +23,9 @@ export default function Signup() {
     setErr(er)
     if (Object.keys(er).length) return
     setLoading(true)
-    setTimeout(() => { login({ firstName: f.firstName, lastName: f.lastName, email: f.email }); navigate('/') }, 700)
+    const m = await authenticate('register', { first_name: f.firstName, last_name: f.lastName, email: f.email, password: f.password })
+    setLoading(false)
+    m ? setErr({ form: m }) : navigate('/')
   }
 
   return (
@@ -36,6 +38,7 @@ export default function Signup() {
         <Field label="Email" error={err.email}><input className="input" type="email" value={f.email} onChange={set('email')} /></Field>
         <Field label="Password" error={err.password}><input className="input" type="password" value={f.password} onChange={set('password')} /></Field>
         <Field label="Confirm password" error={err.confirm}><input className="input" type="password" value={f.confirm} onChange={set('confirm')} /></Field>
+        {err.form && <p className="text-sm text-red-600">{err.form}</p>}
         <button className="btn-primary w-full" disabled={loading}>{loading && <Spinner />}Register</button>
       </form>
       <p className="mt-5 text-center text-sm text-stone-500">Already registered? <Link to="/login" className="font-medium text-teal-700 hover:underline dark:text-teal-400">Log in</Link></p>
