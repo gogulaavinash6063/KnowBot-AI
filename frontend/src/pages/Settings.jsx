@@ -5,12 +5,12 @@ import { PageHeader, Field } from '../components/ui'
 import { initials } from '../components/Layout'
 
 export default function Settings() {
-  const { user, setUser, theme, setTheme } = useApp()
+  const { user, updateProfile, theme, setTheme } = useApp()
   const [p, setP] = useState({ firstName: user.firstName, lastName: user.lastName, email: user.email })
   const [saved, setSaved] = useState(false)
   const [show, setShow] = useState(false)
   const set = (k) => (e) => { setP({ ...p, [k]: e.target.value }); setSaved(false) }
-  const save = (e) => { e.preventDefault(); setUser(p); localStorage.setItem('knowbot_user', JSON.stringify(p)); setSaved(true) }
+  const save = async (e) => { e.preventDefault(); setSaved(await updateProfile(p)) }
   const themes = [['light', 'Light', Sun], ['dark', 'Dark', Moon], ['system', 'System', Monitor]]
   const choose = (t) => setTheme(t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t)
 

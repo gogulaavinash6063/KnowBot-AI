@@ -1,4 +1,4 @@
-// Axios service layer — prepared for Milestone 2. Pages currently use mock data from AppContext.
+// Axios service layer. Base URL comes from VITE_API_URL (default http://localhost:8000/api).
 import axios from 'axios'
 
 const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api', timeout: 15000 })
@@ -18,11 +18,13 @@ export const authApi = {
   login: (d) => api.post('/auth/login', d),
   logout: () => api.post('/auth/logout'),
   me: () => api.get('/auth/me'),
+  updateMe: (d) => api.patch('/auth/me', d),
 }
 export const kbApi = {
   list: () => api.get('/knowledge-bases'),
   create: (d) => api.post('/knowledge-bases', d),
   get: (id) => api.get(`/knowledge-bases/${id}`),
+  update: (id, d) => api.patch(`/knowledge-bases/${id}`, d),
   remove: (id) => api.delete(`/knowledge-bases/${id}`),
 }
 export const sourceApi = {

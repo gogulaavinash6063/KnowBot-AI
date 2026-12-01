@@ -5,7 +5,7 @@ import { useApp } from '../context/AppContext'
 import { PageHeader, EmptyState, Modal, formatDate } from '../components/ui'
 
 export default function ChatHistory() {
-  const { convs, setConvs, kbs } = useApp()
+  const { convs, deleteConv, kbs } = useApp()
   const [q, setQ] = useState('')
   const [del, setDel] = useState(null)
   const navigate = useNavigate()
@@ -36,7 +36,7 @@ export default function ChatHistory() {
         )}
       </div>
       <Modal open={!!del} onClose={() => setDel(null)} title="Delete conversation?"
-        footer={<><button className="btn-ghost" onClick={() => setDel(null)}>Cancel</button><button className="btn-danger" onClick={() => { setConvs(convs.filter((c) => c.id !== del.id)); setDel(null) }}>Delete</button></>}>
+        footer={<><button className="btn-ghost" onClick={() => setDel(null)}>Cancel</button><button className="btn-danger" onClick={() => { deleteConv(del.id); setDel(null) }}>Delete</button></>}>
         <p className="text-sm text-stone-600 dark:text-stone-300">“{del?.title}” will be permanently removed.</p>
       </Modal>
     </>
