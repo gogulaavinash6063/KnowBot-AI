@@ -65,7 +65,7 @@ export default function KnowledgeBases() {
         </div>}
       </Modal>
 
-      <Modal open={!!view} onClose={() => setView(null)} title={view?.name} footer={<><button className="btn-ghost" onClick={() => setView(null)}>Close</button><Link to="/chat" className="btn-primary">Chat with this base</Link></>}>
+      <Modal open={!!view} onClose={() => setView(null)} title={view?.name} footer={<><button className="btn-ghost" onClick={() => setView(null)}>Close</button><Link to={`/chat?kb=${view?.id}`} className="btn-primary">Chat with this base</Link></>}>
         {view && <>
           <p className="mb-3 text-sm text-stone-500">{view.description}</p>
           <ul className="max-h-60 space-y-2 overflow-y-auto">

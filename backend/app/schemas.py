@@ -115,3 +115,15 @@ class FeedbackIn(BaseModel):
     message_id: int
     helpful: bool
     comment: str | None = Field(default=None, max_length=2000)
+
+class ContactRequestIn(BaseModel):
+    conversation_id: int | None = None
+    question: str = Field(min_length=1, max_length=4000)
+    name: str = Field(min_length=1, max_length=150)
+    email: EmailStr
+    phone: str | None = Field(default=None, max_length=50)
+    
+class ContactRequestOut(ORM):
+    id: int
+    status: str
+    created_at: datetime

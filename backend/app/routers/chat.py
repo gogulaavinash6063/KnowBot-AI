@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -7,31 +8,60 @@ from sqlalchemy.orm import Session
 from .. import models, schemas
 from ..database import get_db
 from ..deps import get_current_user, get_owned
+from ..services import rag
 
+log = logging.getLogger("knowbot.chat")
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
-NOT_FOUND_TEXT = ("I couldn't find the requested information in the provided website or documentation. "
-                  "Please provide additional documentation or check the official source.")
+FALLBACK_STATUSES = ("NOT_FOUND", "NO_SOURCES", "INDEXING", "SOURCE_FAILED")
 
 
 @router.post("/ask", response_model=schemas.ConversationOut)
 def ask(body: schemas.AskIn, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Saves the question and returns the updated conversation.
-
-    Milestone 2 has no retrieval engine yet, so the assistant reply is always the NOT_FOUND fallback.
-    Milestone 3 replaces this block with the RAG pipeline (ANSWERED / PARTIALLY_ANSWERED / NOT_FOUND).
-    """
     if body.conversation_id:
         conv = get_owned(db, models.Conversation, body.conversation_id, user)
+        if body.kb_id is not None:               # the chat can change scope at any time
+            new_kb = body.kb_id or None          # 0 means all sources
+            if new_kb != conv.kb_id:
+                if new_kb:
+                    get_owned(db, models.KnowledgeBase, new_kb, user)
+                conv.kb_id = new_kb
     else:
-        if not body.kb_id:
-            raise HTTPException(422, "kb_id is required to start a new conversation.")
-        get_owned(db, models.KnowledgeBase, body.kb_id, user)
-        conv = models.Conversation(user_id=user.id, kb_id=body.kb_id, title=body.question.strip()[:60])
+        kb = body.kb_id or None                  # None or 0 means all sources
+        if kb:
+            get_owned(db, models.KnowledgeBase, kb, user)
+        conv = models.Conversation(user_id=user.id, kb_id=kb, title=body.question.strip()[:60])
         db.add(conv)
         db.flush()
-    conv.messages.append(models.Message(role="user", content=body.question.strip()))
-    conv.messages.append(models.Message(role="ai", content=NOT_FOUND_TEXT, status="NOT_FOUND", sources=[]))
+
+    question = body.question.strip()
+
+    # The sources this chat may search: all of the user's sources, or one knowledge base if one is set.
+    q = select(models.KnowledgeSource).where(models.KnowledgeSource.user_id == user.id)
+    if conv.kb_id:
+        q = q.where(models.KnowledgeSource.kb_id == conv.kb_id)
+    kb_sources = [
+        {"name": s.name, "type": s.type, "url": s.url, "status": s.status}
+        for s in db.scalars(q).all()
+    ]
+
+    history = []
+    for m in conv.messages:
+        if m.role == "ai" and m.status in FALLBACK_STATUSES:
+            if history and history[-1][0] == "human":
+                history.pop()                    # drop the question that got a fallback reply
+            continue
+        history.append(("human" if m.role == "user" else "ai", m.content))
+
+    try:
+        result = rag.answer(question, history, user.id, conv.kb_id, kb_sources=kb_sources)
+    except Exception:
+        log.exception("RAG failed")
+        db.rollback()
+        raise HTTPException(502, "The AI service is unavailable. Please try again.")
+
+    conv.messages.append(models.Message(role="user", content=question))
+    conv.messages.append(models.Message(role="ai", content=result["content"], status=result["status"], sources=result["sources"]))
     conv.updated_at = datetime.now(timezone.utc)
     db.commit()
     return conv
@@ -56,6 +86,16 @@ def feedback(body: schemas.FeedbackIn, user: models.User = Depends(get_current_u
         db.add(models.Feedback(message_id=msg.id, user_id=user.id, helpful=body.helpful, comment=body.comment))
     db.commit()
     return Response(status_code=204)
+
+
+@router.post("/contact-request", response_model=schemas.ContactRequestOut, status_code=201)
+def contact_request(body: schemas.ContactRequestIn, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    if body.conversation_id:
+        get_owned(db, models.Conversation, body.conversation_id, user)  # makes sure it's the user's own chat
+    cr = models.ContactRequest(user_id=user.id, **body.model_dump())
+    db.add(cr)
+    db.commit()
+    return cr
 
 
 @router.get("/{conversation_id}", response_model=schemas.ConversationOut)
