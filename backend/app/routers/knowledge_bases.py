@@ -6,6 +6,7 @@ from .. import models, schemas
 from ..database import get_db
 from ..deps import get_current_user, get_owned
 from .sources import remove_files
+from ..services import vectorstore
 
 router = APIRouter(prefix="/knowledge-bases", tags=["Knowledge Bases"])
 
@@ -41,6 +42,8 @@ def update_kb(kb_id: int, body: schemas.KBUpdate, user: models.User = Depends(ge
 def delete_kb(kb_id: int, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     kb = get_owned(db, models.KnowledgeBase, kb_id, user)
     remove_files(kb.sources)
+    for s in kb.sources:                    # <- new
+        vectorstore.delete_source(s.id)
     db.delete(kb)
     db.commit()
     return Response(status_code=204)

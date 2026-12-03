@@ -2,7 +2,7 @@ import logging
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Response, UploadFile  # NEW: BackgroundTasks
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -10,6 +10,8 @@ from .. import models, schemas
 from ..config import settings
 from ..database import get_db
 from ..deps import get_current_user, get_owned
+from ..services import vectorstore  # NEW
+from ..services.ingest import ingest_source  # NEW
 
 log = logging.getLogger("knowbot.sources")
 router = APIRouter(tags=["Sources & Documents"])
@@ -23,16 +25,17 @@ def remove_files(sources) -> None:
 
 
 @router.post("/sources/website", response_model=schemas.SourceOut, status_code=201)
-def add_website(body: schemas.WebsiteIn, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+def add_website(body: schemas.WebsiteIn, bg: BackgroundTasks, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):  # NEW: bg
     get_owned(db, models.KnowledgeBase, body.kb_id, user)
     src = models.KnowledgeSource(user_id=user.id, kb_id=body.kb_id, type="website", name=body.name.strip(), url=str(body.url), status="pending")
     db.add(src)
     db.commit()
+    bg.add_task(ingest_source, src.id)  # NEW
     return src
 
 
 @router.post("/sources/upload", response_model=schemas.SourceOut, status_code=201)
-async def upload_document(kb_id: int = Form(...), file: UploadFile = File(...), user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+async def upload_document(bg: BackgroundTasks, kb_id: int = Form(...), file: UploadFile = File(...), user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):  # NEW: bg first
     get_owned(db, models.KnowledgeBase, kb_id, user)
     name = Path(file.filename or "").name
     ext = Path(name).suffix.lower()
@@ -58,6 +61,7 @@ async def upload_document(kb_id: int = Form(...), file: UploadFile = File(...), 
     src.document = models.Document(user_id=user.id, filename=name, content_type=file.content_type, size=size, stored_path=str(dest))
     db.add(src)
     db.commit()
+    bg.add_task(ingest_source, src.id)  # NEW
     log.info("user %s uploaded %s (%s bytes)", user.id, name, size)
     return src
 
@@ -79,17 +83,18 @@ def get_source(source_id: int, user: models.User = Depends(get_current_user), db
 def delete_source(source_id: int, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     src = get_owned(db, models.KnowledgeSource, source_id, user)
     remove_files([src])
+    vectorstore.delete_source(src.id) 
     db.delete(src)
     db.commit()
     return Response(status_code=204)
 
 
 @router.post("/sources/{source_id}/reindex", response_model=schemas.SourceOut)
-def reindex_source(source_id: int, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Resets the source to 'pending'. The actual re-indexing job is implemented in Milestone 3."""
+def reindex_source(source_id: int, bg: BackgroundTasks, user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):  # NEW: bg
     src = get_owned(db, models.KnowledgeSource, source_id, user)
     src.status, src.progress = "pending", 0
     db.commit()
+    bg.add_task(ingest_source, src.id)  # NEW
     return src
 
 

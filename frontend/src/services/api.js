@@ -1,7 +1,7 @@
 // Axios service layer. Base URL comes from VITE_API_URL (default http://localhost:8000/api).
 import axios from 'axios'
 
-const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api', timeout: 15000 })
+const api = axios.create({ baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api', timeout: 60000 })
 
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('knowbot_token')
@@ -40,5 +40,6 @@ export const chatApi = {
   get: (id) => api.get(`/chat/${id}`),
   remove: (id) => api.delete(`/chat/${id}`),
   feedback: (d) => api.post('/chat/feedback', d),
+  contactRequest: (d) => api.post('/chat/contact-request', d),
 }
 export default api
